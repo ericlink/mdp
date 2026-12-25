@@ -40,6 +40,13 @@
             <p class="reader-settings-eyebrow">Display</p>
             <h1 id="reader-settings-title">Settings</h1>
           </div>
+          <div class="settings-field">
+            <span id="editor-path-label">Markdown Editor</span>
+            <div class="editor-path-row">
+              <input id="editor-path-input" type="text" readonly placeholder="No editor selected" spellcheck="false" autocomplete="off" aria-labelledby="editor-path-label">
+              <button type="button" class="secondary-button" id="choose-editor-button">Select...</button>
+            </div>
+          </div>
         </header>
 
         <section class="reader-settings-preview" aria-live="polite">
@@ -94,6 +101,11 @@
           <label class="settings-field settings-field-wide" for="font-select">
             <span>Font</span>
             <select id="font-select" name="fontValue"></select>
+          </label>
+
+          <label class="settings-field" for="font-size-input">
+            <span>Font Size</span>
+            <input id="font-size-input" name="fontSize" type="number" min="12" max="32" step="1" inputmode="numeric">
           </label>
         </section>
 

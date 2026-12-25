@@ -59,10 +59,14 @@ const PRESET_DISPLAY_THEMES = {
     foregroundColor: '#f3ede3'
   }
 };
+const MIN_READER_FONT_SIZE = 12;
+const MAX_READER_FONT_SIZE = 32;
+const DEFAULT_READER_FONT_SIZE = 17;
 const DEFAULT_DISPLAY_SETTINGS = {
   theme: 'linen',
   fontType: 'preset',
   fontValue: 'sans',
+  fontSize: DEFAULT_READER_FONT_SIZE,
   backgroundColor: PRESET_DISPLAY_THEMES.linen.backgroundColor,
   foregroundColor: PRESET_DISPLAY_THEMES.linen.foregroundColor
 };
@@ -262,6 +266,16 @@ const normalizeHexColor = (value, fallback) => {
   return /^#[0-9a-f]{6}$/i.test(normalized) ? normalized : fallback;
 };
 
+const normalizeFontSize = (value) => {
+  const parsed = typeof value === 'number' ? value : Number.parseInt(value, 10);
+
+  if (!Number.isFinite(parsed)) {
+    return DEFAULT_READER_FONT_SIZE;
+  }
+
+  return Math.min(MAX_READER_FONT_SIZE, Math.max(MIN_READER_FONT_SIZE, Math.round(parsed)));
+};
+
 const normalizeFontValue = (fontType, fontValue) => {
   if (typeof fontValue !== 'string') {
     return DEFAULT_DISPLAY_SETTINGS.fontValue;
@@ -295,6 +309,7 @@ const normalizeDisplaySettings = (displaySettings = {}) => {
     theme,
     fontType,
     fontValue,
+    fontSize: normalizeFontSize(displaySettings.fontSize),
     backgroundColor: theme === 'custom'
       ? normalizeHexColor(displaySettings.backgroundColor, DEFAULT_DISPLAY_SETTINGS.backgroundColor)
       : presetTheme.backgroundColor,
@@ -702,13 +717,33 @@ ipcMain.handle('mdp:unwatch-file', (event) => {
   return true;
 });
 
-ipcMain.handle('mdp:select-editor', async (event) => {
+const editorDialogDefaultPath = (editorPath) => {
+  if (typeof editorPath !== 'string' || !editorPath.trim()) {
+    return null;
+  }
+
+  const resolved = path.resolve(editorPath.trim());
+  if (fs.existsSync(resolved)) {
+    return resolved;
+  }
+
+  const parent = path.dirname(resolved);
+  if (parent !== resolved && fs.existsSync(parent)) {
+    return parent;
+  }
+
+  return null;
+};
+
+ipcMain.handle('mdp:select-editor', async (event, editorPath) => {
   ensureTrustedIpcSender(event);
 
   const window = BrowserWindow.fromWebContents(event.sender);
+  const defaultPath = editorDialogDefaultPath(editorPath);
   const result = await dialog.showOpenDialog(window, {
     properties: process.platform === 'darwin' ? ['openFile', 'openDirectory'] : ['openFile'],
-    message: 'Please select a markdown editor application'
+    message: 'Please select a markdown editor application',
+    ...(defaultPath ? { defaultPath } : {})
   });
 
   return result.canceled ? [] : result.filePaths;

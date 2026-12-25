@@ -1,6 +1,7 @@
 :root {
   color-scheme: light;
   --reader-font: "Avenir Next", "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --reader-font-size: 17px;
   --mono-font: "SFMono-Regular", "JetBrains Mono", "Cascadia Code", "Source Code Pro", Consolas, monospace;
   --page-padding-inline: clamp(16px, 4vw, 44px);
   --page-padding-top: clamp(18px, 4vw, 40px);
@@ -326,6 +327,35 @@ body {
   gap: 0.9rem;
 }
 
+.reader-settings-header {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.editor-path-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.editor-path-row input {
+  flex: 1;
+  min-width: 0;
+  min-height: 2.7rem;
+  padding: 0.66rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  text-overflow: ellipsis;
+}
+
+.editor-path-row .secondary-button {
+  flex: none;
+}
+
 .reader-settings-eyebrow {
   margin: 0 0 0.35rem;
   color: var(--muted);
@@ -371,6 +401,17 @@ fieldset.settings-field {
 
 .settings-field select {
   width: 100%;
+  min-height: 2.7rem;
+  padding: 0.66rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+
+.settings-field input[type="number"] {
+  width: 8rem;
   min-height: 2.7rem;
   padding: 0.66rem 0.9rem;
   border: 1px solid var(--border);
@@ -562,14 +603,14 @@ a:focus-visible {
 
 .preview-title {
   margin: 0 0 0.3rem;
-  font-size: 1rem;
+  font-size: 1.15em;
   font-weight: 700;
 }
 
 .preview-body {
   margin: 0;
   line-height: 1.35;
-  font-size: 0.84rem;
+  font-size: 1em;
 }
 
 .contrast-summary {
@@ -620,6 +661,35 @@ a:focus-visible {
   width: 100%;
   max-width: var(--reader-width);
   margin-inline: auto;
+  font-size: var(--reader-font-size);
+}
+
+.md h1 {
+  font-size: clamp(2.4em, 4vw, 3.6em);
+}
+
+.md h2 {
+  font-size: clamp(1.7em, 3vw, 2.3em);
+}
+
+.md h3 {
+  font-size: 1.45em;
+}
+
+.md h4 {
+  font-size: 1.2em;
+}
+
+.md h5 {
+  font-size: 1em;
+}
+
+.md h6 {
+  font-size: 0.92em;
+}
+
+.md blockquote p {
+  font-size: 1em;
 }
 
 .md {

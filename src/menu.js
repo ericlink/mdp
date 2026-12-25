@@ -44,12 +44,6 @@ const buildMenu = (app, sendMenuAction, getTargetWindow, openFile) => {
         }
       },
       {
-        label: 'Select Markdown Editor',
-        click: (_menuItem, browserWindow) => {
-          sendMenuAction('select-editor', browserWindow);
-        }
-      },
-      {
         label: 'Open as HTML',
         accelerator: 'CmdOrCtrl+K',
         click: (_menuItem, browserWindow) => {

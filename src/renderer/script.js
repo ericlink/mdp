@@ -18,6 +18,9 @@ const themeSelect = document.querySelector('#theme-select');
 const themePresetGrid = document.querySelector('#theme-preset-grid');
 const fontTypeRadios = Array.from(document.querySelectorAll('input[name="fontType"]'));
 const fontSelect = document.querySelector('#font-select');
+const fontSizeInput = document.querySelector('#font-size-input');
+const editorPathInput = document.querySelector('#editor-path-input');
+const chooseEditorButton = document.querySelector('#choose-editor-button');
 const backgroundColorInput = document.querySelector('#background-color-input');
 const foregroundColorInput = document.querySelector('#foreground-color-input');
 const resetDisplaySettingsButton = document.querySelector('#reset-display-settings');
@@ -98,10 +101,14 @@ const DISPLAY_FONTS = [
     readerFont: '"SFMono-Regular", "JetBrains Mono", "Cascadia Code", "Source Code Pro", Consolas, monospace'
   }
 ];
+const MIN_READER_FONT_SIZE = 12;
+const MAX_READER_FONT_SIZE = 32;
+const DEFAULT_READER_FONT_SIZE = 17;
 const DEFAULT_DISPLAY_SETTINGS = {
   theme: 'linen',
   fontType: 'preset',
   fontValue: 'sans',
+  fontSize: DEFAULT_READER_FONT_SIZE,
   backgroundColor: '#f0e3d0',
   foregroundColor: '#23170f'
 };
@@ -111,6 +118,8 @@ const state = {
   currentRawContent: '',
   displaySettings: { ...DEFAULT_DISPLAY_SETTINGS },
   dialogDraftDisplaySettings: { ...DEFAULT_DISPLAY_SETTINGS },
+  savedEditorPath: '',
+  dialogDraftEditorPath: '',
   systemFonts: [],
   systemFontsPromise: null,
   appliedDocumentStyleProperties: {},
@@ -455,6 +464,16 @@ const normalizeHexColor = (value, fallback) => {
   return /^#[0-9a-f]{6}$/i.test(normalized) ? normalized : fallback;
 };
 
+const normalizeFontSize = (value) => {
+  const parsed = typeof value === 'number' ? value : Number.parseInt(value, 10);
+
+  if (!Number.isFinite(parsed)) {
+    return DEFAULT_READER_FONT_SIZE;
+  }
+
+  return Math.min(MAX_READER_FONT_SIZE, Math.max(MIN_READER_FONT_SIZE, Math.round(parsed)));
+};
+
 const normalizeFontValue = (fontType, fontValue) => {
   if (typeof fontValue !== 'string') {
     return DEFAULT_DISPLAY_SETTINGS.fontValue;
@@ -488,6 +507,7 @@ const normalizeDisplaySettings = (displaySettings = {}) => {
     theme,
     fontType,
     fontValue,
+    fontSize: normalizeFontSize(displaySettings.fontSize),
     backgroundColor: theme === 'custom'
       ? normalizeHexColor(displaySettings.backgroundColor, DEFAULT_DISPLAY_SETTINGS.backgroundColor)
       : presetTheme.backgroundColor,
@@ -660,6 +680,7 @@ const applyPreviewTheme = (displaySettings) => {
   previewSwatch.style.color = palette.foregroundColor;
   previewSwatch.style.borderColor = palette.borderColor;
   previewSwatch.style.fontFamily = palette.fontFamily;
+  previewSwatch.style.fontSize = `${normalizeDisplaySettings(displaySettings).fontSize}px`;
 
   if (previewLabel) {
     previewLabel.style.color = palette.accentColor;
@@ -681,13 +702,15 @@ const applyDisplaySettings = (displaySettings) => {
   const htmlElement = document.documentElement;
   const fontFamily = getReaderFontFamily(nextSettings);
   const inlineStyleProperties = {
-    '--reader-font': fontFamily
+    '--reader-font': fontFamily,
+    '--reader-font-size': `${nextSettings.fontSize}px`
   };
 
   state.displaySettings = nextSettings;
   htmlElement.dataset.theme = nextSettings.theme;
   htmlElement.dataset.font = nextSettings.fontType === 'preset' ? nextSettings.fontValue : 'custom';
   htmlElement.style.setProperty('--reader-font', fontFamily);
+  htmlElement.style.setProperty('--reader-font-size', `${nextSettings.fontSize}px`);
 
   if (nextSettings.theme === 'custom') {
     Object.assign(inlineStyleProperties, buildCustomThemeVariables(nextSettings));
@@ -1217,6 +1240,7 @@ const getDialogDisplaySettings = () => {
     theme,
     fontType,
     fontValue,
+    fontSize: fontSizeInput.value,
     backgroundColor: backgroundColorInput.value,
     foregroundColor: foregroundColorInput.value
   });
@@ -1345,6 +1369,7 @@ const syncDialogControls = (displaySettings) => {
   });
   backgroundColorInput.value = nextSettings.backgroundColor;
   foregroundColorInput.value = nextSettings.foregroundColor;
+  fontSizeInput.value = String(nextSettings.fontSize);
   state.dialogDraftDisplaySettings = nextSettings;
 
   return syncFontSelectOptions(nextSettings.fontType, nextSettings.fontValue)
@@ -1353,7 +1378,16 @@ const syncDialogControls = (displaySettings) => {
     });
 };
 
+const setEditorPathField = (editorPath) => {
+  const nextPath = typeof editorPath === 'string' ? editorPath : '';
+  state.dialogDraftEditorPath = nextPath;
+  editorPathInput.value = nextPath;
+};
+
 const openReaderSettingsDialog = async () => {
+  const editorPath = await appApi.getEditorPath();
+  state.savedEditorPath = typeof editorPath === 'string' ? editorPath : '';
+  setEditorPathField(state.savedEditorPath);
   await syncDialogControls(state.displaySettings);
   state.settingsReturnFocusTarget = document.activeElement instanceof HTMLElement
     ? document.activeElement
@@ -1467,16 +1501,15 @@ const initReaderSettingsDialog = async () => {
     }
   });
 
-  readerSettingsShell.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && !readerSettingsShell.hidden) {
-      event.preventDefault();
-      event.stopPropagation();
-      if (typeof event.stopImmediatePropagation === 'function') {
-        event.stopImmediatePropagation();
-      }
-      closeReaderSettingsDialog();
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || readerSettingsShell.hidden) {
+      return;
     }
-  });
+
+    event.preventDefault();
+    event.stopPropagation();
+    closeReaderSettingsDialog();
+  }, true);
 
   readerSettingsDialog.querySelectorAll('[data-dialog-close]').forEach((button) => {
     button.addEventListener('click', () => {
@@ -1498,6 +1531,10 @@ const initReaderSettingsDialog = async () => {
     updateDialogPreview();
   });
 
+  fontSizeInput.addEventListener('input', () => {
+    updateDialogPreview();
+  });
+
   backgroundColorInput.addEventListener('input', () => {
     handleColorInputChange();
   });
@@ -1510,12 +1547,32 @@ const initReaderSettingsDialog = async () => {
     restoreDefaultDisplaySettings();
   });
 
+  chooseEditorButton.addEventListener('click', async () => {
+    chooseEditorButton.disabled = true;
+
+    try {
+      const files = await appApi.selectEditor(state.dialogDraftEditorPath);
+      if (readerSettingsShell.hidden || files.length === 0) {
+        return;
+      }
+
+      setEditorPathField(files[0]);
+    } finally {
+      chooseEditorButton.disabled = false;
+    }
+  });
+
   readerSettingsForm.addEventListener('submit', async (event) => {
     event.preventDefault();
 
     saveDisplaySettingsButton.disabled = true;
 
     try {
+      if (state.dialogDraftEditorPath && state.dialogDraftEditorPath !== state.savedEditorPath) {
+        state.savedEditorPath = await appApi.setEditorPath(state.dialogDraftEditorPath);
+        state.dialogDraftEditorPath = state.savedEditorPath;
+      }
+
       await appApi.setDisplaySettings(getDialogDisplaySettings());
       closeReaderSettingsDialog();
     } finally {
@@ -1823,11 +1880,6 @@ const initMenuActions = () => {
 
     if (action === 'edit-file') {
       await editCurrentFile();
-      return;
-    }
-
-    if (action === 'select-editor') {
-      await selectEditorPath();
       return;
     }
 

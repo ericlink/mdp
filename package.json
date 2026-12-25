@@ -59,7 +59,8 @@
     "@electron-forge/maker-squirrel": "^7.11.2",
     "@electron-forge/maker-zip": "^7.11.2",
     "@electron-forge/publisher-github": "^7.11.2",
-    "electron": "^42.11.16"
+    "electron": "^42.11.16",
+    "extract-zip": "file:tools/extract-zip"
   },
   "overrides": {
     "tar": "^7.4.3",
@@ -72,7 +73,7 @@
     "ip-address": "^10.5.0",
     "dompurify": "^3.5.2",
     "brace-expansion": ">=1.1.18 <2 || >=2.1.4",
-    "extract-zip": "file:tools/extract-zip"
+    "extract-zip": "$extract-zip"
   },
   "allowScripts": {
     "electron": true,

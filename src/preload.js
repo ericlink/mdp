@@ -96,7 +96,7 @@ contextBridge.exposeInMainWorld('mdp', {
   readFile: (filePath) => ipcRenderer.invoke('mdp:read-file', filePath),
   watchFile: (filePath) => ipcRenderer.invoke('mdp:watch-file', filePath),
   unwatchFile: () => ipcRenderer.invoke('mdp:unwatch-file'),
-  selectEditor: () => ipcRenderer.invoke('mdp:select-editor'),
+  selectEditor: (editorPath) => ipcRenderer.invoke('mdp:select-editor', editorPath),
   getEditorPath: () => ipcRenderer.invoke('mdp:get-editor-path'),
   setEditorPath: (editorPath) => ipcRenderer.invoke('mdp:set-editor-path', editorPath),
   getDisplaySettings: () => ipcRenderer.invoke('mdp:get-display-settings'),

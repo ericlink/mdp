@@ -3,10 +3,10 @@ if (process.platform === 'linux' && !process.env.ELECTRON_OZONE_PLATFORM_HINT) {
 }
 
 const { app, BrowserWindow, dialog, ipcMain, nativeImage, shell } = require('electron');
-const { execFile } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const menu = require('./menu.js');
+const { planEditorLaunch, runEditorLaunch } = require('./launch-editor');
 const path = require('path');
 const tmp = require('tmp');
 const { fileURLToPath, pathToFileURL } = require('url');
@@ -636,24 +636,20 @@ const openLocalPath = async (value) => {
 const launchEditor = ({ editorPath, filePath }) => {
   const resolvedEditorPath = path.resolve(editorPath);
   const resolvedFilePath = resolveFilePath(filePath);
+  let spec;
 
-  return new Promise((resolve, reject) => {
-    const callback = (error) => {
-      if (error) {
-        reject(error);
-        return;
-      }
+  try {
+    spec = planEditorLaunch({
+      editorPath: resolvedEditorPath,
+      filePath: resolvedFilePath
+    });
+  } catch (error) {
+    writeMainLog('launch-editor failed', error);
+    return Promise.reject(error);
+  }
 
-      resolve(true);
-    };
-
-    if (process.platform === 'darwin') {
-      execFile('open', ['-a', resolvedEditorPath, resolvedFilePath], callback);
-      return;
-    }
-
-    execFile(resolvedEditorPath, [resolvedFilePath], callback);
-  });
+  writeMainLog('launch-editor', spec.command, spec.args.join(' '));
+  return runEditorLaunch(spec);
 };
 
 ipcMain.handle('mdp:consume-file', (event) => {

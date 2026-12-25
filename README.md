@@ -60,6 +60,8 @@ put `mdp.app/Contents/Resources/app/package/mdp` script in your path
 
 ### build and install
 
+`./install.sh` cleans the last build, packages mdp, and installs it on this machine. It works on macOS and Linux. Markdown files (`.md`, `.markdown`, `.mdown`, `.mkd`, `.mkdn`, `.mdtxt`) then open with mdp. The `mdp` command is `~/.local/bin/mdp`. An older `mdp` launcher earlier on `PATH` is removed.
+
 `npm install`
 
 `package` writes an unpacked app under `out/`. `local-install` copies that app onto this machine. `make` writes installers under `out/make/`.
@@ -88,7 +90,7 @@ writes an unsigned disk image and zip:
 
 Open the `.dmg` and drag `mdp.app` into `/Applications`.
 
-To make `mdp` the default app for Markdown files, pick any `.md` file in Finder, choose `Get Info`, set `Open with` to `mdp`, then click `Change All...`.
+`./install.sh` sets mdp as the default app for Markdown files. To do that by hand, pick any `.md` file in Finder, choose `Get Info`, set `Open with` to `mdp`, then click `Change All...`.
 
 A signed build uses `npm run package` and `npm run make`. Signing uses the Developer ID in `forge.config.js`. Set `APPL_PASS` to notarize. `npm run make` also writes `out/make/mdp-<version>-<arch>.pkg`.
 

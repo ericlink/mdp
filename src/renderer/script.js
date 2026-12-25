@@ -1110,6 +1110,104 @@ const renderMermaidBlocks = async (root) => {
   }
 };
 
+
+// GitHub-style heading anchors, so in-document links such as [Title](#title)
+// find their target. Matches github-slugger: lowercase, drop punctuation
+// (keep letters, marks, numbers, underscores, hyphens), spaces become hyphens,
+// and repeated slugs get -1, -2, and so on.
+const HEADING_SLUG_STRIP = /[^\p{L}\p{M}\p{N}\p{Pc}\- ]/gu;
+
+const createHeadingSlugger = () => {
+  const occurrences = new Map();
+
+  const slug = (value) => {
+    const base = String(value || '')
+      .trim()
+      .toLowerCase()
+      .replace(HEADING_SLUG_STRIP, '')
+      .replace(/ /g, '-');
+    let candidate = base;
+
+    while (occurrences.has(candidate)) {
+      const next = (occurrences.get(base) || 0) + 1;
+      occurrences.set(base, next);
+      candidate = base + '-' + next;
+    }
+
+    occurrences.set(candidate, 0);
+    return candidate;
+  };
+
+  const reserve = (id) => {
+    if (id && !occurrences.has(id)) {
+      occurrences.set(id, 0);
+    }
+  };
+
+  return { slug, reserve };
+};
+
+const addHeadingIds = (root) => {
+  const slugger = createHeadingSlugger();
+  const headings = Array.from(root.querySelectorAll('h1, h2, h3, h4, h5, h6'));
+
+  headings.forEach((heading) => {
+    if (heading.hasAttribute('id')) {
+      slugger.reserve(heading.getAttribute('id'));
+    }
+  });
+
+  headings.forEach((heading) => {
+    if (!heading.hasAttribute('id')) {
+      heading.setAttribute('id', slugger.slug(heading.textContent));
+    }
+  });
+};
+
+const findFragmentTarget = (fragment) => {
+  let id = fragment;
+
+  try {
+    id = decodeURIComponent(fragment);
+  } catch (error) {
+    id = fragment;
+  }
+
+  if (!id) {
+    return null;
+  }
+
+  const byId = document.getElementById(id);
+  if (byId) {
+    return byId;
+  }
+
+  return Array.from(markdownContainer.querySelectorAll('a[name]'))
+    .find((anchor) => anchor.getAttribute('name') === id) || null;
+};
+
+// Scrolls to the target of an in-document "#fragment" link. Returns true when
+// the link was handled (including a bare "#" link, which scrolls to the top).
+const scrollToFragmentLink = (href) => {
+  if (!href || !href.startsWith('#')) {
+    return false;
+  }
+
+  const fragment = href.slice(1);
+  if (!fragment) {
+    window.scrollTo({ top: 0, left: 0 });
+    return true;
+  }
+
+  const target = findFragmentTarget(fragment);
+  if (!target) {
+    return false;
+  }
+
+  target.scrollIntoView();
+  return true;
+};
+
 const parseMarkdown = async (content) => {
   const markedApi = await resolveMarkedApi();
 
@@ -1149,6 +1247,7 @@ const renderDocumentContent = async (rawContent, renderToken) => {
 
   markdownContainer.innerHTML = renderedHtml;
   sanitizeRenderedContent(markdownContainer);
+  addHeadingIds(markdownContainer);
   rewriteRelativeResources(markdownContainer);
   highlightCodeBlocks(markdownContainer);
   await renderMermaidBlocks(markdownContainer);
@@ -1664,6 +1763,59 @@ const initKeyboardShortcuts = () => {
   });
 };
 
+// The exported file lives in the temp folder, so a <base href> pointing at the
+// Markdown folder makes "#fragment" links resolve to that folder. Resolve any
+// URL that is still relative against the Markdown folder, then omit <base>.
+const RELATIVE_URL_ATTRIBUTES = ['href', 'src', 'poster', 'data', 'action', 'formaction'];
+
+const resolveExportUrl = (value, baseHref) => {
+  const trimmed = String(value || '').trim();
+  if (!trimmed || trimmed.startsWith('#')) {
+    return value;
+  }
+
+  try {
+    return new URL(trimmed, baseHref).toString();
+  } catch (error) {
+    return value;
+  }
+};
+
+const resolveExportSrcset = (value, baseHref) => {
+  return String(value || '').split(',').map((candidate) => {
+    const parts = candidate.trim().split(/\s+/);
+    if (!parts[0]) {
+      return candidate.trim();
+    }
+    parts[0] = resolveExportUrl(parts[0], baseHref);
+    return parts.join(' ');
+  }).join(', ');
+};
+
+const resolveExportCssUrls = (css, baseHref) => {
+  return String(css || '').replace(/url\(\s*(['"]?)([^'")]+)\1\s*\)/g, (match, quote, url) => {
+    return 'url(' + quote + resolveExportUrl(url, baseHref) + quote + ')';
+  });
+};
+
+const makeExportUrlsAbsolute = (root, baseHref) => {
+  root.querySelectorAll('*').forEach((element) => {
+    RELATIVE_URL_ATTRIBUTES.forEach((name) => {
+      if (element.hasAttribute(name)) {
+        element.setAttribute(name, resolveExportUrl(element.getAttribute(name), baseHref));
+      }
+    });
+
+    if (element.hasAttribute('srcset')) {
+      element.setAttribute('srcset', resolveExportSrcset(element.getAttribute('srcset'), baseHref));
+    }
+
+    if (element.hasAttribute('style')) {
+      element.setAttribute('style', resolveExportCssUrls(element.getAttribute('style'), baseHref));
+    }
+  });
+};
+
 const buildStandaloneHtml = () => {
   const title = state.currentFile ? `${getFileName(state.currentFile)} · mdp` : 'mdp';
   const baseHref = state.currentFileUrl ? new URL('.', state.currentFileUrl).toString() : window.location.href;
@@ -1683,18 +1835,21 @@ const buildStandaloneHtml = () => {
     .filter(Boolean)
     .join('\n\n');
 
+  const exportRoot = markdownContainer.cloneNode(true);
+  makeExportUrlsAbsolute(exportRoot, baseHref);
+  const exportStyles = resolveExportCssUrls(styles, baseHref);
+
   return `<!DOCTYPE html>
 <html lang="en" ${htmlAttributes} style="${escapeHtml(inlineStyle)}">
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>${escapeHtml(title)}</title>
-    <base href="${escapeHtml(baseHref)}">
-    <style>${styles}</style>
+    <style>${exportStyles}</style>
   </head>
   <body>
     <main class="container">
-      <article class="md">${markdownContainer.innerHTML}</article>
+      <article class="md">${exportRoot.innerHTML}</article>
     </main>
   </body>
 </html>
@@ -1821,7 +1976,14 @@ const handleLinkClick = async (event) => {
   }
 
   const href = link.getAttribute('href');
-  if (!href || href.startsWith('#')) {
+  if (!href) {
+    return;
+  }
+
+  if (href.startsWith('#')) {
+    // Handle in-document links here instead of letting the browser navigate.
+    event.preventDefault();
+    scrollToFragmentLink(href);
     return;
   }
 
